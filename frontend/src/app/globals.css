@@ -1,1 +1,33 @@
 @import "tailwindcss";
+
+@theme {
+  /* Superficies */
+  --color-canvas: #0a0c10;
+  --color-surface: #11141a;
+  --color-raised: #181c24;
+  --color-line: #232936;
+
+  /* Texto */
+  --color-ink: #eceef2;
+  --color-muted: #8f97a8;
+
+  /* Marca y serie única de los gráficos */
+  --color-accent: #338ced;
+
+  /* Estados: reservados para estados, siempre con icono y etiqueta */
+  --color-good: #0aac23;
+  --color-warning: #fbb315;
+  --color-critical: #dc3c3d;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}

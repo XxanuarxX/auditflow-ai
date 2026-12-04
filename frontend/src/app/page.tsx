@@ -1,8 +1,5 @@
+import { Dashboard } from "@/components/dashboard";
+
 export default function HomePage() {
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-2 p-8">
-      <h1 className="text-3xl font-semibold tracking-tight">AuditFlow AI</h1>
-      <p className="text-neutral-500">Copiloto de auditoría y extracción financiera</p>
-    </main>
-  );
+  return <Dashboard />;
 }
