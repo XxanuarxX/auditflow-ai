@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, Loader2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Dropzone } from "@/components/dropzone";
@@ -12,11 +13,16 @@ import { VendorChart } from "@/components/vendor-chart";
 import {
   deleteInvoice,
   errorMessage,
+  getCurrentUser,
   getHealth,
   getInvoiceStats,
+  getToken,
   listInvoices,
+  logout,
+  onUnauthorized,
   type InvoiceList,
   type InvoiceStats,
+  type User,
 } from "@/lib/api";
 import { downloadCsv, invoicesToCsv } from "@/lib/csv";
 
@@ -33,7 +39,56 @@ function useDebounced<T>(value: T, delayMs: number): T {
   return debounced;
 }
 
+/** Exige sesión: sin token redirige a /login y no monta el panel ni pide datos. */
 export function Dashboard() {
+  const router = useRouter();
+  const [hasSession, setHasSession] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    if (!getToken()) {
+      router.replace("/login");
+      return;
+    }
+    setHasSession(true);
+
+    let cancelled = false;
+    getCurrentUser()
+      .then((current) => {
+        if (!cancelled) setUser(current);
+      })
+      .catch(() => {
+        // Un 401 lo gestiona onUnauthorized; si el servidor no responde,
+        // el panel se muestra igualmente y el badge indica el estado.
+      });
+
+    const unsubscribe = onUnauthorized(() => router.replace("/login"));
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [router]);
+
+  if (!hasSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted" aria-label="Cargando" />
+      </div>
+    );
+  }
+
+  return (
+    <DashboardContent
+      user={user}
+      onLogout={() => {
+        logout();
+        router.replace("/login");
+      }}
+    />
+  );
+}
+
+function DashboardContent({ user, onLogout }: { user: User | null; onLogout: () => void }) {
   const [server, setServer] = useState<ServerState>({ kind: "checking" });
   const [stats, setStats] = useState<InvoiceStats | null>(null);
   const [list, setList] = useState<InvoiceList | null>(null);
@@ -144,7 +199,13 @@ export function Dashboard() {
 
   return (
     <div className="min-h-screen">
-      <Header server={server} exportCount={list?.items.length ?? 0} onExport={handleExport} />
+      <Header
+        server={server}
+        userName={user?.full_name ?? null}
+        exportCount={list?.items.length ?? 0}
+        onExport={handleExport}
+        onLogout={onLogout}
+      />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         {error && (

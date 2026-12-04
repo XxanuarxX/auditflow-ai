@@ -2,7 +2,7 @@
 
 Copiloto de auditoría y extracción financiera: sube facturas (PDF o imágenes), extrae datos estructurados con IA, detecta duplicados y anomalías tributarias, y visualiza métricas con exportación a CSV/Excel.
 
-> **Estado:** Fase 1 — arquitectura base. La lógica de negocio aún no está implementada.
+> **Estado:** MVP funcional — extracción con IA (o modo Demo sin clave), auditoría de duplicados y anomalías, dashboard, y autenticación JWT con datos aislados por usuario. La pantalla de acceso (`/login`) incluye un botón de modo Demo que entra sin registro.
 
 ## Stack
 

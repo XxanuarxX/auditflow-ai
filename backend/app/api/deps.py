@@ -2,44 +2,41 @@
 
 from typing import Annotated
 
-from fastapi import Depends
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.security import InvalidTokenError, decode_access_token
 from app.models.models import User
-
-DEMO_USER_EMAIL = "demo@auditflow.ai"
-# No es un hash válido: nadie puede iniciar sesión como el usuario demo.
-_UNUSABLE_PASSWORD = "!"
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 
+# auto_error=False para responder 401 (y no 403) cuando falta el header.
+_bearer_scheme = HTTPBearer(auto_error=False)
 
-async def get_current_user(db: DbSession) -> User:
-    """Usuario de la petición.
 
-    Mientras no exista autenticación, todas las peticiones usan el usuario demo,
-    que se crea la primera vez. Al añadir JWT solo hay que cambiar esta función.
-    """
-    query = select(User).where(User.email == DEMO_USER_EMAIL)
-    user = (await db.execute(query)).scalar_one_or_none()
-    if user is not None:
-        return user
-
-    user = User(
-        email=DEMO_USER_EMAIL,
-        hashed_password=_UNUSABLE_PASSWORD,
-        full_name="Usuario Demo",
+def _unauthorized(detail: str) -> HTTPException:
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED, detail, headers={"WWW-Authenticate": "Bearer"}
     )
-    db.add(user)
+
+
+async def get_current_user(
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+) -> User:
+    """Usuario autenticado a partir del header `Authorization: Bearer <token>`."""
+    if credentials is None:
+        raise _unauthorized("Falta el token de acceso.")
     try:
-        await db.commit()
-    except IntegrityError:
-        # Otra petición lo creó a la vez.
-        await db.rollback()
-        return (await db.execute(query)).scalar_one()
+        user_id = decode_access_token(credentials.credentials)
+    except InvalidTokenError as exc:
+        raise _unauthorized("Token inválido o caducado.") from exc
+
+    user = await db.get(User, user_id)
+    if user is None:
+        raise _unauthorized("El usuario de este token ya no existe.")
     return user
 
 

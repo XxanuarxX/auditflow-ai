@@ -66,6 +66,25 @@ export interface Health {
   demo_mode: boolean;
 }
 
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+  created_at: string;
+}
+
+export interface AuthSession {
+  access_token: string;
+  token_type: "bearer";
+  user: User;
+}
+
+export interface RegisterPayload {
+  email: string;
+  password: string;
+  full_name: string;
+}
+
 export interface ListInvoicesParams {
   status?: InvoiceStatus;
   vendorName?: string;
@@ -101,12 +120,58 @@ function extractDetail(body: unknown): string | null {
   return null;
 }
 
+// ─── Sesión ──────────────────────────────────────────────────────
+const TOKEN_KEY = "auditflow.token";
+const UNAUTHORIZED_EVENT = "auditflow:unauthorized";
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null; // Almacenamiento bloqueado por el navegador.
+  }
+}
+
+function setToken(token: string): void {
+  try {
+    window.localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // Sin almacenamiento la sesión no sobrevive a recargar la página.
+  }
+}
+
+export function clearToken(): void {
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Nada que limpiar.
+  }
+}
+
+/** Avisa cuando el servidor rechaza el token guardado (caducado o inválido). */
+export function onUnauthorized(handler: () => void): () => void {
+  window.addEventListener(UNAUTHORIZED_EVENT, handler);
+  return () => window.removeEventListener(UNAUTHORIZED_EVENT, handler);
+}
+
+// ─── Peticiones ──────────────────────────────────────────────────
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getToken();
+  const headers = new Headers(init?.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, { cache: "no-store", ...init });
+    response = await fetch(`${API_URL}${path}`, { cache: "no-store", ...init, headers });
   } catch {
     throw new ApiError("No se pudo conectar con el servidor.", 0);
+  }
+
+  if (response.status === 401 && token) {
+    clearToken();
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    throw new ApiError("Tu sesión caducó. Vuelve a iniciar sesión.", 401);
   }
 
   if (!response.ok) {
@@ -135,6 +200,40 @@ export async function getHealth(signal?: AbortSignal): Promise<Health> {
   return (await response.json()) as Health;
 }
 
+// ─── Autenticación ───────────────────────────────────────────────
+async function startSession(path: string, body?: unknown): Promise<User> {
+  // Un token viejo no debe viajar ni provocar el aviso de sesión caducada.
+  clearToken();
+  const session = await request<AuthSession>(path, {
+    method: "POST",
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  setToken(session.access_token);
+  return session.user;
+}
+
+export function register(payload: RegisterPayload): Promise<User> {
+  return startSession("/api/v1/auth/register", payload);
+}
+
+export function login(email: string, password: string): Promise<User> {
+  return startSession("/api/v1/auth/login", { email, password });
+}
+
+export function loginDemo(): Promise<User> {
+  return startSession("/api/v1/auth/demo");
+}
+
+export function getCurrentUser(): Promise<User> {
+  return request<User>("/api/v1/auth/me");
+}
+
+export function logout(): void {
+  clearToken();
+}
+
+// ─── Facturas ────────────────────────────────────────────────────
 export function uploadInvoice(file: File): Promise<Invoice> {
   const form = new FormData();
   form.append("file", file);

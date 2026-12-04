@@ -1,4 +1,4 @@
-import { Download, ScanSearch } from "lucide-react";
+import { Download, LogOut, ScanSearch, UserRound } from "lucide-react";
 
 export type ServerState =
   | { kind: "checking" }
@@ -15,11 +15,14 @@ const SERVER_LABELS: Record<ServerState["kind"], { text: string; dotClass: strin
 
 interface HeaderProps {
   server: ServerState;
+  /** Nombre del usuario; null mientras se carga el perfil. */
+  userName: string | null;
   exportCount: number;
   onExport: () => void;
+  onLogout: () => void;
 }
 
-export function Header({ server, exportCount, onExport }: HeaderProps) {
+export function Header({ server, userName, exportCount, onExport, onLogout }: HeaderProps) {
   const { text, dotClass } = SERVER_LABELS[server.kind];
 
   return (
@@ -61,6 +64,23 @@ export function Header({ server, exportCount, onExport }: HeaderProps) {
             <Download className="size-4" aria-hidden="true" />
             Exportar CSV
           </button>
+
+          <div className="flex items-center gap-2 border-l border-line pl-2">
+            {userName && (
+              <span className="flex max-w-40 items-center gap-1.5 text-sm" title={userName}>
+                <UserRound className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                <span className="truncate">{userName}</span>
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium transition hover:border-accent/60 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <LogOut className="size-4" aria-hidden="true" />
+              Cerrar sesión
+            </button>
+          </div>
         </div>
       </div>
     </header>
