@@ -75,6 +75,23 @@ class InvoiceRead(InvoiceSummary):
     items: list[InvoiceItemRead]
 
 
+class VendorSpend(BaseModel):
+    vendor_name: str
+    total_amount: Decimal
+    invoice_count: int
+
+
+class InvoiceStats(BaseModel):
+    """KPIs del dashboard. Los importes excluyen las facturas duplicadas."""
+
+    total_invoiced: Decimal
+    total_invoices: int
+    processed_count: int
+    flagged_count: int
+    duplicate_count: int
+    spend_by_vendor: list[VendorSpend]
+
+
 class InvoiceList(BaseModel):
     """Respuesta paginada del listado de facturas."""
 

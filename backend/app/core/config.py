@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     database_url: str
 
     anthropic_api_key: str = ""
+    anthropic_model: str = "claude-sonnet-5-5"
 
     jwt_secret: str
     jwt_algorithm: str = "HS256"
